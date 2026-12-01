@@ -1,12 +1,15 @@
 /**
- * 摄像头手势识别 —— MediaPipe HandLandmarker。
+ * 摄像头手势识别 —— MediaPipe HandLandmarker（双手）。
  *
- * · 🖐 五指张开（指尖散开）          → 圣诞树散开（CHAOS）
- * · 🖐 五指捏合（五指指尖聚拢）      → 圣诞树恢复（FORMED，同时收起照片）
+ * · 🖐 单手五指张开（指尖散开）      → 圣诞树散开（CHAOS）
+ * · 🖐 单手五指捏合（五指指尖聚拢）  → 圣诞树恢复（FORMED，同时收起照片）
  * · 👌 拇指+食指捏一下（其余手指散开）→ 展示一张照片；再捏一下 = 下一张
+ * · 🙌 双手同时张开                  → 迪士尼烟花秀（与单手形态切换【完全分开】：
+ *   双手在场时绝不触发 CHAOS，烟花也不会改变树的形态）
  *
  * 捏合是【点按式】：每次捏合（拇指食指相触）触发一次换图，
- * 松开后重新蓄势；捏合期间不会重复触发。
+ * 松开后重新蓄势；捏合期间不会重复触发。双手烟花同样是点按式：
+ * 双手张开持续约 0.3s 触发一次，收手后才可再次触发。
  */
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { anim, type TreeMode } from '../state/anim';
@@ -46,6 +49,8 @@ export interface HandTrackingOptions {
   onStatus: (status: CamStatus, message?: string) => void;
   /** 👌 捏一下 = 展示下一张照片（由 App 端把关：仅散开态生效） */
   onPinch: () => void;
+  /** 🙌 双手张开 = 烟花秀（由 App 端把关：混沌态禁止触发） */
+  onBothHandsOpen: () => void;
 }
 
 interface HandLandmarkerLike {
@@ -58,6 +63,52 @@ interface HandLandmarkerLike {
 
 function dist2D(a: { x: number; y: number }, b: { x: number; y: number }): number {
   return Math.hypot(a.x - b.x, a.y - b.y);
+}
+
+interface HandAnalysis {
+  openPalm: boolean;
+  allPinch: boolean;
+  cluster: number;
+  pinchRatio: number;
+  extendedCount: number;
+}
+
+/** 单手分析：张开/捏合判定（双手检测时对每只手独立执行）。 */
+function analyzeHand(hand: { x: number; y: number }[]): HandAnalysis {
+  const handScale = Math.max(dist2D(hand[0], hand[9]), 1e-3);
+
+  // 指尖聚拢度：区分"五指捏合"与"五指张开"
+  const tips = [4, 8, 12, 16, 20];
+  let cx = 0;
+  let cy = 0;
+  for (const i of tips) {
+    cx += hand[i].x;
+    cy += hand[i].y;
+  }
+  cx /= tips.length;
+  cy /= tips.length;
+  let clusterSum = 0;
+  for (const i of tips) clusterSum += dist2D(hand[i], { x: cx, y: cy });
+  const cluster = clusterSum / tips.length / handScale;
+
+  // 拇指-食指捏合距离
+  const pinchRatio = dist2D(hand[4], hand[8]) / handScale;
+
+  // 手指伸展数量
+  const extendedCount =
+    (fingerExtended(hand, 8, 6) ? 1 : 0) +
+    (fingerExtended(hand, 12, 10) ? 1 : 0) +
+    (fingerExtended(hand, 16, 14) ? 1 : 0) +
+    (fingerExtended(hand, 20, 18) ? 1 : 0) +
+    (fingerExtended(hand, 4, 3, 0, 1.02) ? 1 : 0);
+
+  return {
+    openPalm: extendedCount >= 4 && cluster > OPEN_PALM_CLUSTER && pinchRatio > 0.8,
+    allPinch: cluster < ALL_PINCH_CLUSTER,
+    cluster,
+    pinchRatio,
+    extendedCount,
+  };
 }
 
 /** 通过"指尖-手腕距离 / 指节-手腕距离"判断手指是否伸展（与手部朝向无关）。 */
@@ -88,6 +139,9 @@ export function useHandTracking(videoRef: RefObject<HTMLVideoElement | null>, op
   const lastEmit = useRef(0);
   /** 👌 点按式捏合：'ready' = 蓄势待发，'pinched' = 已触发（松开后才可再次触发） */
   const pinchState = useRef<'ready' | 'pinched'>('ready');
+  /** 🙌 双手张开点按式：持续 0.3s 触发一次，收手后重新蓄势 */
+  const bothOpenSince = useRef(0);
+  const bothOpenFired = useRef(false);
 
   const stop = () => {
     activeRef.current = false;
@@ -95,6 +149,8 @@ export function useHandTracking(videoRef: RefObject<HTMLVideoElement | null>, op
     streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;
     pinchState.current = 'ready';
+    bothOpenSince.current = 0;
+    bothOpenFired.current = false;
   };
 
   useEffect(() => stop, []);
@@ -128,7 +184,7 @@ export function useHandTracking(videoRef: RefObject<HTMLVideoElement | null>, op
       const handLandmarker = await vision.HandLandmarker.createFromOptions(fileset, {
         baseOptions: { modelAssetPath: HAND_MODEL, delegate: 'GPU' },
         runningMode: 'VIDEO',
-        numHands: 1,
+        numHands: 2,
         minHandDetectionConfidence: 0.5,
         minTrackingConfidence: 0.5,
       });
@@ -153,10 +209,13 @@ export function useHandTracking(videoRef: RefObject<HTMLVideoElement | null>, op
         }
 
         const now = performance.now();
-        const hand = result.landmarks?.[0];
-        if (!hand || hand.length < 21) {
+        const hands = (result.landmarks ?? []).filter((h) => h.length >= 21);
+        const hand = hands[0];
+        if (!hand) {
           anim.handActive = false;
           pinchState.current = 'ready';
+          bothOpenSince.current = 0;
+          bothOpenFired.current = false;
           if (now - lastEmit.current > 220) {
             lastEmit.current = now;
             optsRef.current.onGesture({
@@ -171,33 +230,9 @@ export function useHandTracking(videoRef: RefObject<HTMLVideoElement | null>, op
           return;
         }
 
-        // ── 手掌尺度归一化基准 ──────────────────────────────
-        const handScale = Math.max(dist2D(hand[0], hand[9]), 1e-3);
-
-        // ── 指尖聚拢度：区分"五指捏合"与"五指张开"──────────
-        const tips = [4, 8, 12, 16, 20];
-        let cx = 0;
-        let cy = 0;
-        for (const i of tips) {
-          cx += hand[i].x;
-          cy += hand[i].y;
-        }
-        cx /= tips.length;
-        cy /= tips.length;
-        let clusterSum = 0;
-        for (const i of tips) clusterSum += dist2D(hand[i], { x: cx, y: cy });
-        const cluster = clusterSum / tips.length / handScale;
-
-        // ── 拇指-食指捏合距离 ───────────────────────────────
-        const pinchRatio = dist2D(hand[4], hand[8]) / handScale;
-
-        // ── 手指伸展数量 ───────────────────────────────────
-        const extendedCount =
-          (fingerExtended(hand, 8, 6) ? 1 : 0) +
-          (fingerExtended(hand, 12, 10) ? 1 : 0) +
-          (fingerExtended(hand, 16, 14) ? 1 : 0) +
-          (fingerExtended(hand, 20, 18) ? 1 : 0) +
-          (fingerExtended(hand, 4, 3, 0, 1.02) ? 1 : 0);
+        // ── 每只手独立分析（双手检测）──────────────────────
+        const analyses = hands.map((h) => analyzeHand(h));
+        const primary = analyses[0];
 
         // ── 手掌中心（镜像 x，使移动方向符合直觉）───────────
         const palm = [0, 5, 9, 13, 17];
@@ -210,33 +245,60 @@ export function useHandTracking(videoRef: RefObject<HTMLVideoElement | null>, op
         px = 1 - px / palm.length;
         py = py / palm.length;
 
-        /* ════════ ① 树体形态：五指张开 = 散开 · 五指捏合 = 聚合 ════════ */
-        const openPalm = extendedCount >= 4 && cluster > OPEN_PALM_CLUSTER && pinchRatio > 0.8;
-        const allPinch = cluster < ALL_PINCH_CLUSTER;
-
-        if (openPalm) {
-          optsRef.current.onModeChange('chaos');
-        } else if (allPinch) {
-          optsRef.current.onModeChange('formed');
-        }
-
-        /* ════════ ② 👌 点按式捏合：捏一下 = 下一张照片 ════════ */
-        // 排除"五指捏合"（聚拢度低 = 五指凑在一起，那是聚合手势）
-        if (cluster >= ALL_PINCH_CLUSTER) {
-          if (pinchRatio < INDEX_PINCH_RATIO && pinchState.current === 'ready') {
-            pinchState.current = 'pinched';
-            optsRef.current.onPinch();
-          } else if (pinchRatio > INDEX_RELEASE_RATIO && pinchState.current === 'pinched') {
-            pinchState.current = 'ready';
+        /* ════════ ① 双手张开 = 烟花秀（与单手形态【完全分开】）════════ */
+        // 双手同时张开：只触发烟花，绝不切换树的形态；
+        // 点按式：持续 0.3s 触发一次，收手后重新蓄势。
+        const bothOpen = hands.length >= 2 && analyses.every((a) => a.openPalm);
+        if (bothOpen) {
+          if (!bothOpenFired.current) {
+            if (bothOpenSince.current === 0) bothOpenSince.current = now;
+            if (now - bothOpenSince.current >= 300) {
+              bothOpenFired.current = true;
+              optsRef.current.onBothHandsOpen();
+            }
           }
         } else {
+          bothOpenSince.current = 0;
+          bothOpenFired.current = false;
+        }
+
+        /* ════════ ② 树体形态：单手张开 = 散开 · 捏合 = 聚合 ════════ */
+        // ⚠ 双手在场时【不做任何形态切换】：双手张开绝不会把树打散，
+        //   双手捏合（一致时）也只聚合成树。
+        const openPalm = primary.openPalm;
+        const allPinch = primary.allPinch;
+
+        if (!bothOpen) {
+          if (hands.length === 1) {
+            if (openPalm) {
+              optsRef.current.onModeChange('chaos');
+            } else if (allPinch) {
+              optsRef.current.onModeChange('formed');
+            }
+          } else if (analyses.every((a) => a.allPinch)) {
+            optsRef.current.onModeChange('formed');
+          }
+        }
+
+        /* ════════ ③ 👌 点按式捏合：捏一下 = 下一张照片 ════════ */
+        // 排除"五指捏合"（聚拢度低 = 五指凑在一起，那是聚合手势）；
+        // 双手张开（烟花手势）期间不响应捏合，两者完全分开。
+        if (!bothOpen && primary.cluster >= ALL_PINCH_CLUSTER) {
+          if (primary.pinchRatio < INDEX_PINCH_RATIO && pinchState.current === 'ready') {
+            pinchState.current = 'pinched';
+            optsRef.current.onPinch();
+          } else if (primary.pinchRatio > INDEX_RELEASE_RATIO && pinchState.current === 'pinched') {
+            pinchState.current = 'ready';
+          }
+        } else if (bothOpen || primary.cluster < ALL_PINCH_CLUSTER) {
           pinchState.current = 'ready';
         }
 
         // ── 平滑位置（展示卡片轻微倾斜）──────────────────────
         const s = smooth.current;
-        s.openness += (extendedCount / 5 - s.openness) * 0.18;
-        s.pinch += (Math.min(Math.max((pinchRatio - 0.3) / 0.9, 0), 1) - s.pinch) * 0.22;
+        s.openness += (primary.extendedCount / 5 - s.openness) * 0.18;
+        s.pinch +=
+          (Math.min(Math.max((primary.pinchRatio - 0.3) / 0.9, 0), 1) - s.pinch) * 0.22;
         s.x += ((px - 0.5) * 2 - s.x) * 0.16;
         s.y += ((0.5 - py) * 2 - s.y) * 0.16;
 
@@ -248,13 +310,17 @@ export function useHandTracking(videoRef: RefObject<HTMLVideoElement | null>, op
 
         if (now - lastEmit.current > 120) {
           lastEmit.current = now;
-          const label = openPalm
-            ? '🖐 五指张开 · 散开'
-            : allPinch
-              ? '🖐 五指捏合 · 聚合'
-              : pinchState.current === 'pinched'
-                ? '👌 捏合 · 展示照片'
-                : '自然手势 · 可捏合';
+          const label = bothOpen
+            ? '🙌 双手张开 · 烟花绽放'
+            : hands.length >= 2
+              ? '🙌 双手在场 · 捏合聚合'
+              : openPalm
+                ? '🖐 五指张开 · 散开'
+                : allPinch
+                  ? '🖐 五指捏合 · 聚合'
+                  : pinchState.current === 'pinched'
+                    ? '👌 捏合 · 展示照片'
+                    : '自然手势 · 可捏合';
           optsRef.current.onGesture({
             present: true,
             openness: s.openness,
