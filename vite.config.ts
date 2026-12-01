@@ -3,6 +3,8 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
+  // 相对路径 base：本地预览与 GitHub Pages 子路径（/Christmas-Tree/）均可直接访问
+  base: './',
   plugins: [react(), tailwindcss()],
   server: {
     host: true,
