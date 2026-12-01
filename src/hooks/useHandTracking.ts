@@ -28,6 +28,12 @@ const OPEN_PALM_CLUSTER = 0.48;
 const INDEX_PINCH_RATIO = 0.45;
 /** 👌 松开判定（迟滞）：高于此值才算"松开"，重新蓄势 */
 const INDEX_RELEASE_RATIO = 0.72;
+/** 单手张开需持续该时长才散开 —— 防止双手抬起瞬间的单手检测帧误触混沌 */
+const CHAOS_DWELL = 500;
+/** 双手出现后该时长内禁止"单手散开" —— 覆盖第二只手的检测延迟与闪烁 */
+const TWO_HAND_GRACE = 1200;
+/** 手掌中心落在画面该边距内视为"贴近边缘"，不响应散开（双手张太开时单手必在边缘） */
+const FRAME_EDGE_MARGIN = 0.12;
 
 export type CamStatus = 'idle' | 'requesting' | 'active' | 'denied' | 'error';
 
@@ -142,6 +148,10 @@ export function useHandTracking(videoRef: RefObject<HTMLVideoElement | null>, op
   /** 🙌 双手张开点按式：持续 0.3s 触发一次，收手后重新蓄势 */
   const bothOpenSince = useRef(0);
   const bothOpenFired = useRef(false);
+  /** 单手张开持续计时（满 CHAOS_DWELL 才散开） */
+  const chaosSince = useRef(0);
+  /** 最近一次检测到双手的时刻（保护期内禁止单手散开） */
+  const lastTwoHandsAt = useRef(0);
 
   const stop = () => {
     activeRef.current = false;
@@ -151,6 +161,8 @@ export function useHandTracking(videoRef: RefObject<HTMLVideoElement | null>, op
     pinchState.current = 'ready';
     bothOpenSince.current = 0;
     bothOpenFired.current = false;
+    chaosSince.current = 0;
+    lastTwoHandsAt.current = 0;
   };
 
   useEffect(() => stop, []);
@@ -216,6 +228,7 @@ export function useHandTracking(videoRef: RefObject<HTMLVideoElement | null>, op
           pinchState.current = 'ready';
           bothOpenSince.current = 0;
           bothOpenFired.current = false;
+          chaosSince.current = 0;
           if (now - lastEmit.current > 220) {
             lastEmit.current = now;
             optsRef.current.onGesture({
@@ -234,6 +247,9 @@ export function useHandTracking(videoRef: RefObject<HTMLVideoElement | null>, op
         const analyses = hands.map((h) => analyzeHand(h));
         const primary = analyses[0];
 
+        // 双手出现即记录（供"单手散开"保护期判定）
+        if (hands.length >= 2) lastTwoHandsAt.current = now;
+
         // ── 手掌中心（镜像 x，使移动方向符合直觉）───────────
         const palm = [0, 5, 9, 13, 17];
         let px = 0;
@@ -245,10 +261,18 @@ export function useHandTracking(videoRef: RefObject<HTMLVideoElement | null>, op
         px = 1 - px / palm.length;
         py = py / palm.length;
 
+        // 手掌是否贴近画面边缘（未镜像的原始 x）
+        const rawPalmX = 1 - px;
+        const nearFrameEdge =
+          rawPalmX < FRAME_EDGE_MARGIN || rawPalmX > 1 - FRAME_EDGE_MARGIN;
+
         /* ════════ ① 双手张开 = 烟花秀（与单手形态【完全分开】）════════ */
         // 双手同时张开：只触发烟花，绝不切换树的形态；
         // 点按式：持续 0.3s 触发一次，收手后重新蓄势。
-        const bothOpen = hands.length >= 2 && analyses.every((a) => a.openPalm);
+        // 判定略放宽（允许单手因出画/遮挡欠完整），提高双手识别率。
+        const bothOpen =
+          hands.length >= 2 &&
+          analyses.every((a) => a.extendedCount >= 4 && a.pinchRatio > 0.7 && a.cluster > 0.38);
         if (bothOpen) {
           if (!bothOpenFired.current) {
             if (bothOpenSince.current === 0) bothOpenSince.current = now;
@@ -263,21 +287,31 @@ export function useHandTracking(videoRef: RefObject<HTMLVideoElement | null>, op
         }
 
         /* ════════ ② 树体形态：单手张开 = 散开 · 捏合 = 聚合 ════════ */
-        // ⚠ 双手在场时【不做任何形态切换】：双手张开绝不会把树打散，
-        //   双手捏合（一致时）也只聚合成树。
+        // ⚠ 双手在场时【不做任何形态切换】：双手张开绝不会把树打散。
+        // ⚠ 单手散开需同时满足三个条件，杜绝双手抬起时的误触：
+        //   1) 持续张开满 CHAOS_DWELL（0.5s）；
+        //   2) 不在双手保护期内（第二只手检测延迟/闪烁时暂缓）；
+        //   3) 手掌不在画面边缘（双手张太开时被识别的那只手必在边缘）。
         const openPalm = primary.openPalm;
         const allPinch = primary.allPinch;
+        const twoHandRecent = now - lastTwoHandsAt.current < TWO_HAND_GRACE;
 
         if (!bothOpen) {
-          if (hands.length === 1) {
-            if (openPalm) {
+          if (hands.length === 1 && openPalm && !twoHandRecent && !nearFrameEdge) {
+            if (chaosSince.current === 0) chaosSince.current = now;
+            if (now - chaosSince.current >= CHAOS_DWELL) {
               optsRef.current.onModeChange('chaos');
-            } else if (allPinch) {
+            }
+          } else {
+            chaosSince.current = 0;
+            if (hands.length === 1 && allPinch) {
+              optsRef.current.onModeChange('formed');
+            } else if (hands.length >= 2 && analyses.every((a) => a.allPinch)) {
               optsRef.current.onModeChange('formed');
             }
-          } else if (analyses.every((a) => a.allPinch)) {
-            optsRef.current.onModeChange('formed');
           }
+        } else {
+          chaosSince.current = 0;
         }
 
         /* ════════ ③ 👌 点按式捏合：捏一下 = 下一张照片 ════════ */
