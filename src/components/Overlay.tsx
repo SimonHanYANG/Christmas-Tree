@@ -93,14 +93,6 @@ export default function Overlay({
 
   return (
     <div className="pointer-events-none absolute inset-0 select-none">
-      {/* ── 唯一的祝福语 ─────────────────────────────────── */}
-      <header className="fade-in absolute top-8 left-1/2 -translate-x-1/2 text-center">
-        <h1 className="gold-text font-display text-[clamp(24px,3.2vw,42px)] font-bold tracking-[0.22em] whitespace-nowrap">
-          思思宝宝圣诞快乐
-        </h1>
-        <div className="gold-rule mx-auto mt-3 w-[200px]" />
-      </header>
-
       {/* ── 状态（右上）────────────────────────────────── */}
       <div className="fade-in absolute top-7 right-8 flex flex-col items-end gap-3">
         <ModeChip mode={mode} />
