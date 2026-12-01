@@ -408,7 +408,7 @@ function textBurst(spawn: Spawn, birth: number, text: string): void {
   const cx = 0;
   const cy = 10.5;
   const cz = -0.5;
-  const worldWidth = 12.6;
+  const worldWidth = 13.2;
   const span = worldWidth * 1.04;
   const pts = sampleTextPoints(text);
 
@@ -492,43 +492,45 @@ function buildShow(spawn: Spawn): ShowEvent[] {
   // ── 开场：两发粉金棕榈 + 一发金色垂柳 ──
   push(0.0, (b, s) =>
     rocket(spawn, b, -7.6, 2.5, [-6.6, 11.2, -1.5], (bb) =>
-      palmBurst(spawn, bb, -6.6, 11.2, -1.5, 1.0, [C.hotPink, C.gold, C.rose]), s),
+      palmBurst(spawn, bb, -6.6, 11.2, -1.5, 1.2, [C.hotPink, C.gold, C.rose]), s),
   );
   push(0.55, (b, s) =>
     rocket(spawn, b, 7.8, 2.5, [6.4, 12.1, -1.5], (bb) =>
-      palmBurst(spawn, bb, 6.4, 12.1, -1.5, 1.0, [C.rose, C.white, C.hotPink]), s),
+      palmBurst(spawn, bb, 6.4, 12.1, -1.5, 1.2, [C.rose, C.white, C.hotPink]), s),
   );
   push(1.15, (b, s) =>
     rocket(spawn, b, 0.6, 2.0, [0, 13.1, -2.5], (bb) =>
-      willowBurst(spawn, bb, 0, 13.1, -2.5, 1.05, [C.gold, C.champagne, C.lightPink]), s),
+      willowBurst(spawn, bb, 0, 13.1, -2.5, 1.25, [C.gold, C.champagne, C.lightPink]), s),
   );
 
   // ── 双侧心形烟花 ──
-  push(2.05, (b) => heartBurst(spawn, b, -7.6, 9.5, -1.0, 2.25, [C.hotPink, C.lightPink]));
-  push(2.5, (b) => heartBurst(spawn, b, 7.6, 9.5, -1.0, 2.25, [C.hotPink, C.lightPink]));
+  push(2.05, (b) => heartBurst(spawn, b, -7.6, 9.5, -1.0, 2.55, [C.hotPink, C.lightPink]));
+  push(2.5, (b) => heartBurst(spawn, b, 7.6, 9.5, -1.0, 2.55, [C.hotPink, C.lightPink]));
 
   // ── 文字烟花：思思宝宝圣诞快乐 ──
   push(3.05, (b) => textBurst(spawn, b, '思思宝宝圣诞快乐'));
-  push(3.8, (b) => heartBurst(spawn, b, -9.6, 11.1, -2.0, 1.15, [C.lightPink, C.rose]));
-  push(4.1, (b) => heartBurst(spawn, b, 9.6, 11.1, -2.0, 1.15, [C.lightPink, C.rose]));
+  push(3.8, (b) => heartBurst(spawn, b, -9.6, 11.1, -2.0, 1.35, [C.lightPink, C.rose]));
+  push(4.1, (b) => heartBurst(spawn, b, 9.6, 11.1, -2.0, 1.35, [C.lightPink, C.rose]));
+  push(5.15, (b) => palmBurst(spawn, b, -10.4, 12.3, -2.6, 0.85, [C.rose, C.lightPink, C.gold]));
+  push(6.1, (b) => palmBurst(spawn, b, 10.4, 12.3, -2.6, 0.85, [C.hotPink, C.champagne]));
 
   // ── 中段：光圈 + 三发齐放 + 大心形 + 垂柳瀑布 ──
-  push(7.1, (b) => ringBurst(spawn, b, 0, 10.5, -0.6, 3.1, C.hotPink));
+  push(7.1, (b) => ringBurst(spawn, b, 0, 10.5, -0.6, 3.5, C.hotPink));
   push(7.35, (b, s) =>
     rocket(spawn, b, -8.8, 2.2, [-8.1, 10.9, -1.8], (bb) =>
-      palmBurst(spawn, bb, -8.1, 10.9, -1.8, 0.95, [C.magenta, C.lightPink, C.gold]), s),
+      palmBurst(spawn, bb, -8.1, 10.9, -1.8, 1.15, [C.magenta, C.lightPink, C.gold]), s),
   );
   push(7.65, (b, s) =>
     rocket(spawn, b, 8.8, 2.2, [8.1, 11.4, -1.8], (bb) =>
-      palmBurst(spawn, bb, 8.1, 11.4, -1.8, 0.95, [C.rose, C.gold, C.white]), s),
+      palmBurst(spawn, bb, 8.1, 11.4, -1.8, 1.15, [C.rose, C.gold, C.white]), s),
   );
   push(7.95, (b, s) =>
     rocket(spawn, b, -0.8, 1.8, [0, 12.4, -2.2], (bb) =>
-      palmBurst(spawn, bb, 0, 12.4, -2.2, 1.05, [C.hotPink, C.champagne, C.rose]), s),
+      palmBurst(spawn, bb, 0, 12.4, -2.2, 1.25, [C.hotPink, C.champagne, C.rose]), s),
   );
-  push(8.75, (b) => heartBurst(spawn, b, 0, 9.7, -1.2, 3.0, [C.deepPink, C.hotPink]));
-  push(9.35, (b) => willowBurst(spawn, b, -5.6, 12.1, -2.2, 0.95, [C.gold, C.lightPink, C.champagne]));
-  push(9.65, (b) => willowBurst(spawn, b, 5.6, 12.1, -2.2, 0.95, [C.lightPink, C.gold, C.rose]));
+  push(8.75, (b) => heartBurst(spawn, b, 0, 9.7, -1.2, 3.3, [C.deepPink, C.hotPink]));
+  push(9.35, (b) => willowBurst(spawn, b, -5.6, 12.1, -2.2, 1.15, [C.gold, C.lightPink, C.champagne]));
+  push(9.65, (b) => willowBurst(spawn, b, 5.6, 12.1, -2.2, 1.15, [C.lightPink, C.gold, C.rose]));
 
   // ── 终章：漫天齐放 ──
   const finale = [
@@ -544,12 +546,12 @@ function buildShow(spawn: Spawn): ShowEvent[] {
     push(at, (b, s) =>
       rocket(spawn, b, x + rand(-1, 1), 2.4, [x, y, -1.6], (bb) => {
         if (kind === 'palm') {
-          palmBurst(spawn, bb, x, y, -1.6, 1.0, [C.hotPink, C.rose, C.gold, C.lightPink]);
+          palmBurst(spawn, bb, x, y, -1.6, 1.2, [C.hotPink, C.rose, C.gold, C.lightPink]);
         } else if (kind === 'heart') {
-          heartBurst(spawn, bb, x, y, -1.6, 1.85, [C.hotPink, C.lightPink]);
+          heartBurst(spawn, bb, x, y, -1.6, 2.1, [C.hotPink, C.lightPink]);
         } else {
-          ringBurst(spawn, bb, x, y, -1.6, 3.0, i % 2 ? C.rose : C.gold);
-          palmBurst(spawn, bb, x, y, -1.6, 0.72, [C.lightPink, C.gold]);
+          ringBurst(spawn, bb, x, y, -1.6, 3.4, i % 2 ? C.rose : C.gold);
+          palmBurst(spawn, bb, x, y, -1.6, 0.85, [C.lightPink, C.gold]);
         }
       }, s),
     );
@@ -557,10 +559,10 @@ function buildShow(spawn: Spawn): ShowEvent[] {
   push(11.2, (b) => glitterStorm(spawn, b));
   push(12.0, (b, s) =>
     rocket(spawn, b, 0, 2.0, [0, 13.4, -2.4], (bb) =>
-      willowBurst(spawn, bb, 0, 13.4, -2.4, 1.15, [C.gold, C.champagne, C.rose]), s),
+      willowBurst(spawn, bb, 0, 13.4, -2.4, 1.35, [C.gold, C.champagne, C.rose]), s),
   );
-  push(12.6, (b) => heartBurst(spawn, b, -3.6, 11.2, -1.4, 1.7, [C.lightPink, C.hotPink]));
-  push(12.9, (b) => heartBurst(spawn, b, 3.6, 11.2, -1.4, 1.7, [C.lightPink, C.hotPink]));
+  push(12.6, (b) => heartBurst(spawn, b, -3.6, 11.2, -1.4, 1.95, [C.lightPink, C.hotPink]));
+  push(12.9, (b) => heartBurst(spawn, b, 3.6, 11.2, -1.4, 1.95, [C.lightPink, C.hotPink]));
 
   return events;
 }
@@ -610,7 +612,7 @@ const vertexShader = /* glsl */ `
     gl_Position = projectionMatrix * mvPosition;
 
     float fadeIn = smoothstep(0.0, 0.055, t);
-    float fadeOut = 1.0 - smoothstep(aLife * 0.55, aLife, t);
+    float fadeOut = 1.0 - smoothstep(aLife * 0.62, aLife, t);
     float twinkle = 1.0;
     if (kind > 0.5 && kind < 1.5) {
       twinkle = 0.42 + 0.58 * abs(sin(t * (13.0 + 24.0 * seed) + seed * 37.0));
@@ -618,8 +620,8 @@ const vertexShader = /* glsl */ `
       twinkle = 0.78 + 0.22 * sin(t * (4.5 + 8.0 * seed) + seed * 21.0);
     }
 
-    float shrink = 1.0 - 0.32 * smoothstep(aLife * 0.55, aLife, t);
-    gl_PointSize = min(aSize * shrink * uPixelRatio * (30.0 / max(0.5, -mvPosition.z)), 40.0 * uPixelRatio);
+    float shrink = 1.0 - 0.32 * smoothstep(aLife * 0.62, aLife, t);
+    gl_PointSize = min(aSize * shrink * uPixelRatio * (34.0 / max(0.5, -mvPosition.z)), 56.0 * uPixelRatio);
 
     vColor = aColor;
     vAlpha = fadeIn * fadeOut * twinkle;
@@ -634,11 +636,13 @@ const fragmentShader = /* glsl */ `
     if (vAlpha <= 0.002) discard;
     vec2 uv = gl_PointCoord * 2.0 - 1.0;
     float d = dot(uv, uv);
-    float core = exp(-d * 3.4);
-    float halo = exp(-d * 1.15) * 0.32;
+    float core = exp(-d * 2.8);
+    float halo = exp(-d * 1.05) * 0.5;
     float a = (core + halo) * vAlpha;
     if (a < 0.004) discard;
-    gl_FragColor = vec4(vColor, a);
+    // 白热核心：明亮的火花中心 + 粉色辉光
+    vec3 col = vColor + vec3(1.0, 0.88, 0.94) * core * 0.65;
+    gl_FragColor = vec4(col, a);
   }
 `;
 
@@ -722,10 +726,11 @@ export class FireworksEngine {
     this.birth[i] = p.birth;
     // 定格模式：延长寿命，保证预龄化后仍处于绽放阶段
     this.life[i] = this.snapActive ? Math.max(p.life, 3.2) : p.life;
-    this.color[i * 3] = p.color[0];
-    this.color[i * 3 + 1] = p.color[1];
-    this.color[i * 3 + 2] = p.color[2];
-    this.size[i] = p.size;
+    // HDR 提亮 + 体积放大：让粉色烟花越过 Bloom 阈值、在夜空中足够醒目
+    this.color[i * 3] = Math.min(2.3, p.color[0] * 1.5);
+    this.color[i * 3 + 1] = Math.min(2.3, p.color[1] * 1.5);
+    this.color[i * 3 + 2] = Math.min(2.3, p.color[2] * 1.5);
+    this.size[i] = p.size * 1.35;
     this.meta[i * 2] = p.kind;
     this.meta[i * 2 + 1] = Math.random();
   }
