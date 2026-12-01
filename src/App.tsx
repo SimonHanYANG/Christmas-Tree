@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Experience from './components/Experience';
 import Overlay from './components/Overlay';
+import { requestFireworksShow } from './lib/fireworks';
 import { useHandTracking, type CamStatus, type GestureInfo } from './hooks/useHandTracking';
 import {
   anim,
@@ -19,6 +20,13 @@ function applyHash(): TreeMode {
     anim.target = 0;
     anim.mode = 'chaos';
     return 'chaos';
+  }
+  if (hash === 'fireworks' || hash === 'fireworks-snap' || hash === 'fireworks-text') {
+    // 直达烟花秀（snap = 全部粒子预龄化定格；text = 仅文字烟花）
+    requestFireworksShow(
+      hash === 'fireworks-snap' ? 'snap' : hash === 'fireworks-text' ? 'text' : 'normal',
+    );
+    return 'formed';
   }
   const m = hash.match(/^photo(\d*)$/);
   if (m) {
@@ -63,14 +71,20 @@ export default function App() {
     if (modeRef.current === 'chaos') nextShowcase();
   }, []);
 
+  /** 🙌 双手张开 = 烟花秀（不改变树形；混沌态禁止触发） */
+  const onBothHandsOpen = useCallback(() => {
+    if (modeRef.current === 'formed') requestFireworksShow();
+  }, []);
+
   const { start, stop } = useHandTracking(videoRef, {
     onModeChange,
     onGesture,
     onStatus,
     onPinch,
+    onBothHandsOpen,
   });
 
-  // 键盘：空格 = 形态，C = 摄像头，N/P = 换图，←/→ = 环绕转动，Esc = 关闭展示
+  // 键盘：空格 = 形态，C = 摄像头，N/P = 换图，F = 烟花，←/→ = 环绕转动，Esc = 关闭展示
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.code === 'Space') {
@@ -82,6 +96,9 @@ export default function App() {
         nextShowcase();
       } else if (e.key.toLowerCase() === 'p') {
         prevShowcase();
+      } else if (e.key.toLowerCase() === 'f') {
+        // 混沌态禁止触发烟花
+        if (modeRef.current === 'formed') requestFireworksShow();
       } else if (e.key === 'ArrowLeft') {
         anim.spinVelocity -= 2.4;
       } else if (e.key === 'ArrowRight') {

@@ -1,5 +1,6 @@
 import { useSyncExternalStore, type ReactNode, type RefObject } from 'react';
 import type { CamStatus, GestureInfo } from '../hooks/useHandTracking';
+import { requestFireworksShow } from '../lib/fireworks';
 import {
   closeShowcase,
   getShowcaseSnapshot,
@@ -47,10 +48,14 @@ function ActionButton({
   children,
   onClick,
   variant = 'ghost',
+  disabled = false,
+  title,
 }: {
   children: ReactNode;
   onClick: () => void;
   variant?: 'gold' | 'ghost';
+  disabled?: boolean;
+  title?: string;
 }) {
   const base =
     'group relative overflow-hidden rounded-full px-5 py-2.5 text-[11px] font-medium tracking-[0.22em] transition-all duration-300 active:scale-[0.97]';
@@ -59,7 +64,13 @@ function ActionButton({
       ? 'bg-gradient-to-r from-gold-500 via-gold-300 to-gold-500 text-royal-950 shadow-[0_10px_36px_rgba(224,185,95,0.35)] hover:shadow-[0_14px_46px_rgba(224,185,95,0.55)]'
       : 'border border-gold-400/30 bg-gold-400/5 text-gold-200 hover:border-gold-400/60 hover:bg-gold-400/12';
   return (
-    <button type="button" onClick={onClick} className={`${base} ${style}`}>
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      title={title}
+      className={`${base} ${style} ${disabled ? 'cursor-not-allowed opacity-35 hover:bg-gold-400/5' : ''}`}
+    >
       {children}
     </button>
   );
@@ -207,6 +218,14 @@ export default function Overlay({
       <div className="absolute right-8 bottom-8 flex flex-col items-end gap-4">
         <div className="pointer-events-auto flex items-center gap-2.5">
           <ActionButton onClick={nextShowcase}>🖼 展示照片</ActionButton>
+          <ActionButton
+            variant="gold"
+            disabled={mode !== 'formed'}
+            title={mode !== 'formed' ? '混沌态不可放烟花，先聚合成树' : '迪士尼烟花秀（也可按 F）'}
+            onClick={() => requestFireworksShow()}
+          >
+            🎆 烟花
+          </ActionButton>
           <ActionButton onClick={() => setMode('formed')}>聚合成树</ActionButton>
           <ActionButton variant="gold" onClick={() => setMode('chaos')}>
             散开混沌
@@ -216,7 +235,9 @@ export default function Overlay({
         {camOn && (
           <div className="glass rounded-2xl px-5 py-3">
             <p className="text-[9.5px] leading-relaxed tracking-[0.16em] text-gold-100/60">
-              <span className="text-gold-300">🖐 五指张开</span> = 散开 ·
+              <span className="text-gold-300">🙌 双手张开</span> = 🎆 迪士尼烟花秀
+              <br />
+              <span className="text-gold-300">🖐 单手五指张开</span> = 散开 ·
               <span className="text-gold-300"> 🖐 五指捏合</span> = 聚合
               <br />
               <span className="text-gold-300">👌 捏一下拇指食指（散开时）</span> = 展示照片 · 再捏下一张

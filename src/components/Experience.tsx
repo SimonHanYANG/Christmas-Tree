@@ -4,6 +4,7 @@ import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import { anim, setTreeMode, type TreeMode } from '../state/anim';
 import Atmosphere from './Atmosphere';
+import Fireworks from './Fireworks';
 import Foliage from './Foliage';
 import Ornaments from './Ornaments';
 import Polaroids from './Polaroids';
@@ -95,6 +96,9 @@ export default function Experience({ mode }: ExperienceProps) {
 
       {/* 飘雪天气（独立于视角旋转） */}
       <Snowfall />
+
+      {/* 🎆 烟花秀（独立于视角旋转，双手张开 / F 触发） */}
+      <Fireworks />
 
       {/* 展示卡片挂在相机前（不受世界组旋转影响） */}
       <Showcase />
