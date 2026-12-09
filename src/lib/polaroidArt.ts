@@ -1,6 +1,7 @@
 /**
- * 程序化生成拍立得照片纹理（Canvas 2D）—— 无需外部图片资源。
- * 每张照片：白框 + 金色内衬 + 渐变雪景 + 手写体题字 + 胶片颗粒。
+ * 拍立得照片纹理（Canvas 2D）—— 真实照片版。
+ * 每张照片：白框 + 金色内衬 + 【真实品牌照片】+ 手写体题字 + 顶部金胶带；
+ * 照片异步载入前先以程序化插画占位，载入完成后原地重绘升级。
  */
 import * as THREE from 'three';
 
@@ -257,12 +258,46 @@ function drawArt(
   ctx.fillRect(x, y, w, h);
 }
 
-/** 生成一张拍立得纹理（含白框、金线、题字）。 */
-export function createPolaroidTexture(caption: string, variant: number): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = W;
-  canvas.height = H;
-  const ctx = canvas.getContext('2d')!;
+/** 把照片按 cover 方式裁剪绘制到指定窗口 */
+function drawPhotoCover(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  img: HTMLImageElement,
+): void {
+  const iw = img.naturalWidth;
+  const ih = img.naturalHeight;
+  if (!iw || !ih) return;
+  const target = w / h;
+  const src = iw / ih;
+  let sw: number;
+  let sh: number;
+  let sx: number;
+  let sy: number;
+  if (src > target) {
+    sh = ih;
+    sw = sh * target;
+    sx = (iw - sw) / 2;
+    sy = 0;
+  } else {
+    sw = iw;
+    sh = sw / target;
+    sx = 0;
+    sy = (ih - sh) / 2;
+  }
+  ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+}
+
+/** 生成一张拍立得纹理（含白框、金线、题字）；photo 就绪时用真实照片，否则程序化插画占位。 */
+function renderPolaroid(
+  ctx: CanvasRenderingContext2D,
+  caption: string,
+  variant: number,
+  photo?: HTMLImageElement | null,
+): void {
+  ctx.clearRect(0, 0, W, H);
 
   // 相纸白框（拍立得纯白质感，带极淡的暖色渐变）
   const paper = ctx.createLinearGradient(0, 0, W, H);
@@ -286,7 +321,11 @@ export function createPolaroidTexture(caption: string, variant: number): THREE.C
   ctx.save();
   roundRect(ctx, px, py, pw, ph, 10);
   ctx.clip();
-  drawArt(ctx, px, py, pw, ph, variant);
+  if (photo) {
+    drawPhotoCover(ctx, px, py, pw, ph, photo);
+  } else {
+    drawArt(ctx, px, py, pw, ph, variant);
+  }
   ctx.restore();
 
   // 照片高光
@@ -312,6 +351,14 @@ export function createPolaroidTexture(caption: string, variant: number): THREE.C
   ctx.lineTo(W * 0.36, 52);
   ctx.closePath();
   ctx.fill();
+}
+
+function createPolaroidTexture(caption: string, variant: number): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d')!;
+  renderPolaroid(ctx, caption, variant, null);
 
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
@@ -320,15 +367,35 @@ export function createPolaroidTexture(caption: string, variant: number): THREE.C
   return texture;
 }
 
-/** 纹理缓存 —— 树上相框与展示大图共享同一份 Canvas 纹理。 */
-const textureCache = new Map<string, THREE.CanvasTexture>();
+/** 纹理缓存 —— 树上相框与展示大图共享同一份 Canvas 纹理（按照片索引）。 */
+const textureCache = new Map<number, THREE.CanvasTexture>();
 
-export function getPolaroidTexture(caption: string, art: number): THREE.CanvasTexture {
-  const key = `${caption}:${art}`;
-  let tex = textureCache.get(key);
-  if (!tex) {
-    tex = createPolaroidTexture(caption, art);
-    textureCache.set(key, tex);
+/**
+ * 获取第 index 张拍立得纹理。
+ * photoUrl 就绪后异步重绘为真实照片（占位期间为程序化插画）。
+ */
+export function getPolaroidTexture(
+  index: number,
+  caption: string,
+  variant: number,
+  photoUrl?: string,
+): THREE.CanvasTexture {
+  let tex = textureCache.get(index);
+  if (tex) return tex;
+
+  tex = createPolaroidTexture(caption, variant);
+  textureCache.set(index, tex);
+
+  if (photoUrl) {
+    const img = new Image();
+    img.onload = () => {
+      const canvas = tex?.image as HTMLCanvasElement | undefined;
+      const ctx = canvas?.getContext('2d');
+      if (!tex || !ctx) return;
+      renderPolaroid(ctx, caption, variant, img);
+      tex.needsUpdate = true;
+    };
+    img.src = photoUrl;
   }
   return tex;
 }

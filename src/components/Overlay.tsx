@@ -10,8 +10,9 @@ import {
   type TreeMode,
 } from '../state/anim';
 import { buildPolaroidData } from '../lib/tree';
+import { PHOTO_COUNT } from '../lib/photos';
 
-const POLAROID_META = buildPolaroidData(24);
+const POLAROID_META = buildPolaroidData(PHOTO_COUNT);
 
 interface OverlayProps {
   mode: TreeMode;
