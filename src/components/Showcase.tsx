@@ -4,8 +4,7 @@ import * as THREE from 'three';
 import { anim, showcase } from '../state/anim';
 import { buildPolaroidData } from '../lib/tree';
 import { getGlowTexture, getPolaroidTexture } from '../lib/polaroidArt';
-
-const COUNT = 24;
+import { PHOTO_COUNT, PHOTO_URLS } from '../lib/photos';
 
 const anchorDir = new THREE.Vector3();
 const anchorPos = new THREE.Vector3();
@@ -21,7 +20,7 @@ export default function Showcase() {
   const glowMatRef = useRef<THREE.MeshBasicMaterial>(null);
   const appliedIndex = useRef<number | null>(null);
 
-  const data = useMemo(() => buildPolaroidData(COUNT), []);
+  const data = useMemo(() => buildPolaroidData(PHOTO_COUNT), []);
 
   useFrame((state, rawDelta) => {
     const dt = Math.min(rawDelta, 1 / 30);
@@ -41,7 +40,7 @@ export default function Showcase() {
     if (idx !== null && photoMatRef.current && appliedIndex.current !== idx) {
       appliedIndex.current = idx;
       const d = data[idx];
-      photoMatRef.current.map = getPolaroidTexture(d.caption, d.art);
+      photoMatRef.current.map = getPolaroidTexture(idx, d.caption, d.art, PHOTO_URLS[idx]);
       photoMatRef.current.needsUpdate = true;
     }
 

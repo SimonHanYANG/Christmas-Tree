@@ -4,6 +4,8 @@
  * 不使用 React state 驱动逐帧动画：所有 R3F 组件在 useFrame 中直接读写
  * 这个模块级可变对象，UI 层通过 useSyncExternalStore 订阅。
  */
+import { PHOTO_COUNT } from '../lib/photos';
+
 export type TreeMode = 'formed' | 'chaos';
 
 export interface AnimState {
@@ -60,7 +62,7 @@ export interface ShowcaseState {
 
 export const showcase: ShowcaseState = {
   index: null,
-  count: 24,
+  count: PHOTO_COUNT,
   progress: 0,
   target: 0,
   pulse: 0,

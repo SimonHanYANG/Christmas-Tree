@@ -4,25 +4,24 @@ import * as THREE from 'three';
 import { elementProgress, openShowcase, showcase } from '../state/anim';
 import { buildPolaroidData, type PolaroidDatum } from '../lib/tree';
 import { getPolaroidTexture } from '../lib/polaroidArt';
-
-const COUNT = 24;
+import { PHOTO_COUNT, PHOTO_URLS } from '../lib/photos';
 
 interface PolaroidRefs {
   group: THREE.Group | null;
 }
 
 /**
- * 拍立得照片装饰 —— 24 张程序化生成的宝丽来相片（精致小尺寸），
+ * 拍立得照片装饰 —— 真实品牌照片宝丽来相片，
  * FORMED 时如花环般缠绕树身，CHAOS 时四散翻飞。
  * 点击任意相片可在视点前打开展示大图。
  */
 export default function Polaroids() {
   const refs = useRef<PolaroidRefs[]>([]);
-  const data = useMemo(() => buildPolaroidData(COUNT), []);
-  const scales = useRef<number[]>(new Array(COUNT).fill(1));
+  const data = useMemo(() => buildPolaroidData(PHOTO_COUNT), []);
+  const scales = useRef<number[]>(new Array(PHOTO_COUNT).fill(1));
 
   const textures = useMemo(
-    () => data.map((d) => getPolaroidTexture(d.caption, d.art)),
+    () => data.map((d, i) => getPolaroidTexture(i, d.caption, d.art, PHOTO_URLS[i])),
     [data],
   );
 
